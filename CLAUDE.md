@@ -53,6 +53,7 @@ Other privacy behaviors: claimed items don't move or change on the owner's view.
 - Sizes & interests: shirt, pants/dress, shoes, free-text interests (`profiles` table, `/list/[id]/about`).
 - Saved ideas: a private "maybe" pile. On the Add form (and so the share shortcut), "Save for later (only me)" is `owner_id=0`. Ideas can be tagged "maybe for" people. They show in My shopping, and in a private box on a tagged person's list ("Move here"). Moving one to someone else's list makes it a secret idea, with "Reserve it for me" ticked by default. Moving it to your own list or a managed kid's list makes a regular item.
 - Adding from the web: paste a link (preview via `src/lib/linkPreview.ts`; Amazon works, some shops block it), the computer bookmarklet, Android share target, and an iPhone Shortcut. Alex built the shortcut; its iCloud link is saved in Family → Settings, and the Add from web page shows an install button.
+- Barcode scanner on the Add page (`src/components/BarcodeScanner.tsx`): live camera, with "Take a photo" and "Type the numbers" as backups. iPhone Safari has no built-in reader, so it uses `barcode-detector` (zxing-wasm). Its reader file is copied into `public/barcode/<version>/` (gitignored) by `scripts/copy-barcode-reader.mjs` before `npm run dev`/`npm run build`, so phones never load it from the library's default CDN. Lookups run on the server (`src/lib/barcode.ts`): Open Library for books, then UPCitemdb's free trial endpoint (100 lookups a day per public IP, shared by the home server and Alex's Mac), cached in memory for a day. Not found → the link is a Google search for the number. Number checks (check digit, UPC-E) are in `src/lib/barcodeNumber.ts`, shared with the scanner.
 - Don't add more nav tabs; the tab bar already scrolls sideways on iPhone.
 - Known gaps: there's no "start fresh for next year" yet. The iPhone Home Screen app and Safari keep separate logins.
 
@@ -71,7 +72,7 @@ npx tsc --noEmit -p . && npx eslint
 npm run seed:demo         # resets local.db to the demo family (local file only)
 npm run dev               # http://localhost:3000, password "jingle" (from .env.local)
 npm run check:privacy     # with the dev server running; must pass
-npx next build
+npm run build             # not `npx next build`: npm run also copies the barcode reader into public/
 ```
 
 - `.env.local` is gitignored. In a fresh clone, create it with `FAMILY_PASSWORD=jingle`.

@@ -1,9 +1,10 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { addItem, previewLink, updateItem } from "@/app/actions/items";
+import { addItem, lookupBarcode, previewLink, updateItem } from "@/app/actions/items";
 import { updateSavedIdea } from "@/app/actions/saved";
 import type { Target } from "@/lib/targets";
+import { BarcodeScanner } from "./BarcodeScanner";
 import { Thumb } from "./Thumb";
 import { button, input, label, textarea } from "./ui";
 
@@ -37,7 +38,37 @@ type Props =
 
 const ACTIONS = { add: addItem, edit: updateItem, saved: updateSavedIdea };
 
-type Lookup = "idle" | "loading" | "done" | "failed";
+type Lookup =
+  | "idle"
+  | "loading"
+  | "done"
+  | "failed"
+  | "code-loading"
+  | "code-done"
+  | "code-missing"
+  | "code-unavailable"
+  | "code-invalid";
+
+const LOOKUP_MESSAGES: Record<Lookup, string> = {
+  idle: "",
+  loading: "Looking up that page…",
+  done: "Filled in from the page. Change anything you like.",
+  failed: "Couldn't read that page (some shops block it). Just fill in the details below.",
+  "code-loading": "Looking up that barcode…",
+  "code-done": "Filled in from the barcode. Change anything you like.",
+  "code-missing": "We couldn't find that product. Type what it is below.",
+  "code-unavailable": "Couldn't look that up right now. Type what it is below.",
+  "code-invalid": "That barcode didn't read right. Try scanning again, or type what it is below.",
+};
+
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5" aria-hidden>
+      <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2" />
+      <path d="M7 8v8M10 8v8M13 8v8M17 8v8" />
+    </svg>
+  );
+}
 
 export function ItemForm(props: Props) {
   const [state, formAction, pending] = useActionState(ACTIONS[props.mode], { error: null });
@@ -48,7 +79,9 @@ export function ItemForm(props: Props) {
   const [lookup, setLookup] = useState<Lookup>("idle");
   const [canPaste, setCanPaste] = useState(false);
   const [targetId, setTargetId] = useState(props.mode === "add" ? props.defaultTargetId : 0);
+  const [scanning, setScanning] = useState(false);
   const lastLooked = useRef("");
+  const titleRef = useRef<HTMLInputElement>(null);
 
   const target = props.mode === "add" ? props.targets.find((t) => t.id === targetId) : undefined;
   const isIdea = props.mode === "edit" ? props.isIdea : target?.group === "idea";
@@ -69,6 +102,34 @@ export function ItemForm(props: Props) {
     setImage((i) => (i.trim() ? i : (res.image ?? "")));
     setPrice((p) => (p.trim() ? p : (res.price ?? "")));
     setLookup(res.title || res.image ? "done" : "failed");
+  }
+
+  async function lookUpCode(code: string) {
+    setScanning(false);
+    setLookup("code-loading");
+    let res: Awaited<ReturnType<typeof lookupBarcode>>;
+    try {
+      res = await lookupBarcode(code);
+    } catch {
+      res = { ok: false, reason: "unavailable" };
+    }
+    // Same rule as links: only fill in what's still empty.
+    if (res.url && !url.trim()) {
+      lastLooked.current = res.url; // don't "look up" our own search link when the box loses focus
+      setUrl(res.url);
+    }
+    if (!res.ok) {
+      setLookup(
+        res.reason === "invalid" ? "code-invalid" : res.reason === "unavailable" ? "code-unavailable" : "code-missing",
+      );
+      titleRef.current?.focus();
+      return;
+    }
+    const found = res;
+    setTitle((t) => (t.trim() ? t : found.title));
+    setImage((i) => (i.trim() ? i : (found.image ?? "")));
+    setPrice((p) => (p.trim() ? p : (found.price ?? "")));
+    setLookup("code-done");
   }
 
   async function paste() {
@@ -192,11 +253,20 @@ export function ItemForm(props: Props) {
             </button>
           )}
         </div>
+        {props.mode === "add" && (
+          <button
+            type="button"
+            onClick={() => setScanning(true)}
+            className={`${button("secondary")} mt-2 w-full sm:w-auto`}
+          >
+            <CameraIcon />
+            Scan a barcode
+          </button>
+        )}
         <p className="mt-1.5 min-h-5 text-sm text-zinc-500" aria-live="polite">
-          {lookup === "loading" && "Looking up that page…"}
-          {lookup === "done" && "Filled in from the page. Change anything you like."}
-          {lookup === "failed" && "Couldn't read that page (some shops block it). Just fill in the details below."}
+          {LOOKUP_MESSAGES[lookup]}
         </p>
+        {scanning && <BarcodeScanner onCode={lookUpCode} onClose={() => setScanning(false)} />}
       </div>
 
       <div className="flex gap-3">
@@ -206,6 +276,7 @@ export function ItemForm(props: Props) {
             What is it?
           </label>
           <input
+            ref={titleRef}
             id="title"
             name="title"
             required

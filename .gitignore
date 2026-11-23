@@ -52,3 +52,6 @@ data/
 
 # Claude desktop app preview settings (local only)
 .claude/
+
+# barcode reader, copied from node_modules before dev/build (scripts/copy-barcode-reader.mjs)
+/public/barcode/

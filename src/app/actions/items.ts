@@ -6,6 +6,8 @@ import { canEditItem, canEditList, getManagerIds, getPerson } from "@/lib/data";
 import { all, batch, get, now, run } from "@/lib/db";
 import { clampInt, insertItem, readItemFields } from "@/lib/items";
 import { SAVE_FOR_LATER, insertSavedIdea } from "@/lib/saved";
+import { lookUpBarcode } from "@/lib/barcode";
+import { normalizeBarcode, searchLink } from "@/lib/barcodeNumber";
 import { extractUrl, fetchLinkPreview } from "@/lib/linkPreview";
 import { requireViewer } from "@/lib/session";
 import type { Item, Person } from "@/lib/types";
@@ -171,4 +173,18 @@ export async function previewLink(
   } catch {
     return { ok: false };
   }
+}
+
+export type BarcodeResult =
+  | { ok: true; url: string; title: string; image?: string; price?: string }
+  | { ok: false; reason: "invalid" | "not_found" | "unavailable"; url?: string };
+
+/** Scanned or typed barcode → details for the Add form. Only fills things in; saves nothing. */
+export async function lookupBarcode(input: string): Promise<BarcodeResult> {
+  await requireViewer();
+  const code = normalizeBarcode(String(input ?? "").slice(0, 40));
+  if (!code) return { ok: false, reason: "invalid" };
+  const res = await lookUpBarcode(code);
+  if (res.found) return { ok: true, url: res.url, title: res.title, image: res.image, price: res.price };
+  return { ok: false, reason: res.reason, url: searchLink(code) };
 }

@@ -132,6 +132,26 @@ export default async function HelpPage() {
           Family List shows up when you tap <strong>Share</strong> in any app.
         </p>
       </section>
+
+      <section className={`${card} p-5`}>
+        <h2 className="text-lg font-semibold">In a store: scan a barcode</h2>
+        <ol className="mt-3 space-y-3 text-[15px] text-zinc-700">
+          <Step n={1}>
+            Tap{" "}
+            <Link href="/add" className="font-medium text-zinc-900 underline underline-offset-2">
+              Add item
+            </Link>
+            , then <strong>Scan a barcode</strong>. If your phone asks to use the camera, tap <strong>Allow</strong>.
+          </Step>
+          <Step n={2}>
+            Point the camera at the barcode on the box or tag. We look it up and fill in what we can. Books and big
+            brands usually work; for anything we can&rsquo;t find, just type what it is.
+          </Step>
+        </ol>
+        <p className="mt-3 text-sm text-zinc-500">
+          Camera being fussy? Tap <strong>Take a photo</strong> or <strong>Type the numbers</strong> instead.
+        </p>
+      </section>
     </div>
   );
 }
