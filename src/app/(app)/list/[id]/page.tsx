@@ -3,11 +3,20 @@ import { notFound } from "next/navigation";
 import { setManagers } from "@/app/actions/family";
 import { SubmitButton } from "@/components/Buttons";
 import { ItemCard } from "@/components/ItemCard";
+import { ListSwitcher } from "@/components/ListSwitcher";
 import { ProfileCard } from "@/components/ProfileCard";
 import { ReorderList } from "@/components/ReorderList";
 import { SavedForPerson } from "@/components/SavedIdeas";
 import { button } from "@/components/ui";
-import { canEditItem, getListView, getPeople, getPerson, getProfile, getSavedIdeasFor } from "@/lib/data";
+import {
+  canEditItem,
+  getHouseholds,
+  getListView,
+  getPeople,
+  getPerson,
+  getProfile,
+  getSavedIdeasFor,
+} from "@/lib/data";
 import { formatDay, joinNames, possessive } from "@/lib/format";
 import { requireViewer } from "@/lib/session";
 
@@ -18,14 +27,27 @@ export default async function ListPage({ params, searchParams }: PageProps<"/lis
   const owner = await getPerson(Number(id));
   if (!owner) notFound();
 
-  const [view, people, profile, savedForThem] = await Promise.all([
+  const [view, people, profile, savedForThem, households] = await Promise.all([
     getListView(viewer, owner),
     getPeople(),
     getProfile(owner.id),
     // Your own saved ideas tagged for this person. Never on your own list (you can't tag yourself).
     viewer.id === owner.id ? [] : getSavedIdeasFor(viewer, owner.id),
+    getHouseholds(),
   ]);
   const adults = people.filter((p) => !p.is_child);
+  // For "See another list", grouped by household like the Lists page.
+  const toOption = (p: (typeof people)[number]) => ({
+    id: p.id,
+    label: p.id === viewer.id ? `${p.name} (you)` : p.name,
+  });
+  const switcherGroups = [
+    ...households.map((h) => ({ name: h.name, people: people.filter((p) => p.household_id === h.id).map(toOption) })),
+    {
+      name: "Others",
+      people: people.filter((p) => !households.some((h) => h.id === p.household_id)).map(toOption),
+    },
+  ].filter((g) => g.people.length);
   const parentNames = view.managerIds.map((mid) => people.find((p) => p.id === mid)?.name).filter(Boolean) as string[];
   const first = owner.name;
   const canEditParents = owner.is_child && (view.manages || viewer.is_admin);
@@ -85,10 +107,8 @@ export default async function ListPage({ params, searchParams }: PageProps<"/lis
 
   return (
     <div>
-      <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900">
-        ← All lists
-      </Link>
-      <div className="mt-3 flex items-start justify-between gap-4">
+      <ListSwitcher currentId={owner.id} groups={switcherGroups} />
+      <div className="mt-5 flex items-start justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           {owner.is_child ? (
